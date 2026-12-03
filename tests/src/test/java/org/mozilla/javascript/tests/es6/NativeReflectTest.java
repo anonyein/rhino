@@ -394,6 +394,41 @@ public class NativeReflectTest {
     }
 
     @Test
+    public void definePropertyNonObjectAttributesThrows() {
+        String js =
+                "var r = [];\n"
+                        + "[1, undefined, null, 'x', true].forEach(function (a) {\n"
+                        + "  try { Reflect.defineProperty({}, 'p', a); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "});\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError,TypeError,TypeError", js);
+    }
+
+    @Test
+    public void definePropertyNonObjectAttributesThrowsAfterKeyConversion() {
+        String js =
+                "var n = 0, key = { toString: function () { n++; return 'p'; } }, r;\n"
+                        + "try { Reflect.defineProperty({}, key, 1); r = 'no error'; }"
+                        + " catch (e) { r = e.name; }\n"
+                        + "r + ' ' + n";
+        Utils.assertWithAllModes_ES6("TypeError 1", js);
+    }
+
+    @Test
+    public void definePropertyKeyConversionTypeErrorThrows() {
+        String js =
+                "var r = [];\n"
+                        + "try { Reflect.defineProperty({}, { toString: null, valueOf: null }, {});"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "try { Reflect.defineProperty({},"
+                        + " { [Symbol.toPrimitive]: function () { return {}; } }, {});"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError", js);
+    }
+
+    @Test
     public void deleteProperty() {
         String js =
                 "var o = { p: 42 };\n"
@@ -1076,5 +1111,104 @@ public class NativeReflectTest {
                 "Object.getPrototypeOf(Int8Array.prototype)[1] = 'x';\n"
                         + "var s = new Int8Array(1);\n"
                         + "[Reflect.has(s, 1), Reflect.has(s, '1'), 1 in s, 0 in s].join(' ')");
+    }
+
+    private static final String SYMBOL_KEY =
+            "var s = Symbol('k');\n"
+                    + "var key = { [Symbol.toPrimitive]: function () { return s; } };\n"
+                    + "var o = {};\n";
+
+    @Test
+    public void definePropertyKeyToPrimitiveReturningSymbol() {
+        Utils.assertWithAllModes_ES6(
+                "true 1", SYMBOL_KEY + "Reflect.defineProperty(o, key, { value: 1 }) + ' ' + o[s]");
+    }
+
+    private static final String SYMBOL_WRAPPER_KEY =
+            "var s = Symbol('k');\n" + "var key = Object(s);\n" + "var o = {};\n";
+
+    @Test
+    public void definePropertyKeySymbolWrapper() {
+        Utils.assertWithAllModes_ES6(
+                "true 1",
+                SYMBOL_WRAPPER_KEY + "Reflect.defineProperty(o, key, { value: 1 }) + ' ' + o[s]");
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorKeySymbolWrapper() {
+        Utils.assertWithAllModes_ES6(
+                "2",
+                SYMBOL_WRAPPER_KEY
+                        + "o[s] = 2;\n"
+                        + "String(Reflect.getOwnPropertyDescriptor(o, key).value)");
+    }
+
+    @Test
+    public void hasKeySymbolWrapper() {
+        Utils.assertWithAllModes_ES6(
+                "true", SYMBOL_WRAPPER_KEY + "o[s] = 3;\n" + "String(Reflect.has(o, key))");
+    }
+
+    @Test
+    public void getKeySymbolWrapper() {
+        Utils.assertWithAllModes_ES6(
+                "4", SYMBOL_WRAPPER_KEY + "o[s] = 4;\n" + "String(Reflect.get(o, key))");
+    }
+
+    @Test
+    public void setKeySymbolWrapper() {
+        Utils.assertWithAllModes_ES6(
+                "true 5", SYMBOL_WRAPPER_KEY + "Reflect.set(o, key, 5) + ' ' + o[s]");
+    }
+
+    @Test
+    public void deletePropertyKeySymbolWrapper() {
+        Utils.assertWithAllModes_ES6(
+                "true false",
+                SYMBOL_WRAPPER_KEY
+                        + "o[s] = 6;\n"
+                        + "Reflect.deleteProperty(o, key) + ' ' + (s in o)");
+    }
+
+    @Test
+    public void definePropertyConvertsKeyBeforeReadingDescriptor() {
+        Utils.assertWithAllModes_ES6(
+                "key,desc",
+                "var log = [];\n"
+                        + "var key = { toString: function () { log.push('key'); return 'k'; } };\n"
+                        + "var desc = { get value() { log.push('desc'); return 1; } };\n"
+                        + "Reflect.defineProperty({}, key, desc);\n"
+                        + "log.join(',')");
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorKeyToPrimitiveReturningSymbol() {
+        Utils.assertWithAllModes_ES6(
+                "2",
+                SYMBOL_KEY
+                        + "o[s] = 2;\n"
+                        + "String(Reflect.getOwnPropertyDescriptor(o, key).value)");
+    }
+
+    @Test
+    public void hasKeyToPrimitiveReturningSymbol() {
+        Utils.assertWithAllModes_ES6("true", SYMBOL_KEY + "o[s] = 3;\nString(Reflect.has(o, key))");
+    }
+
+    @Test
+    public void getKeyToPrimitiveReturningSymbol() {
+        Utils.assertWithAllModes_ES6("4", SYMBOL_KEY + "o[s] = 4;\nString(Reflect.get(o, key))");
+    }
+
+    @Test
+    public void setKeyToPrimitiveReturningSymbol() {
+        Utils.assertWithAllModes_ES6("true 5", SYMBOL_KEY + "Reflect.set(o, key, 5) + ' ' + o[s]");
+    }
+
+    @Test
+    public void deletePropertyKeyToPrimitiveReturningSymbol() {
+        Utils.assertWithAllModes_ES6(
+                "true false",
+                SYMBOL_KEY + "o[s] = 6;\n" + "Reflect.deleteProperty(o, key) + ' ' + (s in o)");
     }
 }
