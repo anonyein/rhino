@@ -429,6 +429,99 @@ public class NativeReflectTest {
     }
 
     @Test
+    public void definePropertyInvalidDescriptorThrows() {
+        String js =
+                "var f = function () {}, r = [];\n"
+                        + "[{ get: f, value: 1 }, { get: 1 }, { set: {} }, { writable: true, set: f }]"
+                        + ".forEach(function (d) {\n"
+                        + "  try { Reflect.defineProperty({}, 'p', d); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "});\n"
+                        + "r.join(',') + ' ' + Reflect.defineProperty({}, 'p', { get: undefined })";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError,TypeError true", js);
+    }
+
+    @Test
+    public void definePropertyInvalidDescriptorThrowsBeforeDefining() {
+        String js =
+                "var calls = 0, r = [];\n"
+                        + "var p = new Proxy({}, { defineProperty: function () { calls++; return true; } });\n"
+                        + "try { Reflect.defineProperty(Object.preventExtensions({}), 'p', { get: 1 });"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "try { Reflect.defineProperty(p, 'p', { get: 1 }); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "r.join(',') + ' ' + calls";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError 0", js);
+    }
+
+    @Test
+    public void definePropertyProxyInvariantViolationThrows() {
+        String js =
+                "var trap = { defineProperty: function () { return true; } }, r = [];\n"
+                        + "try { Reflect.defineProperty("
+                        + "new Proxy(Object.preventExtensions({}), trap), 'p', {}); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "try { Reflect.defineProperty(new Proxy({}, trap), 'p', { configurable: false });"
+                        + " r.push('no error'); } catch (e) { r.push(e.name); }\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError", js);
+    }
+
+    @Test
+    public void definePropertyProxyTrapErrorThrows() {
+        String js =
+                "var r = [], rp = Proxy.revocable({}, {});\n"
+                        + "rp.revoke();\n"
+                        + "[new Proxy({}, { defineProperty: function () { return null.x; } }),\n"
+                        + " new Proxy({}, { defineProperty: 1 }),\n"
+                        + " rp.proxy].forEach(function (p) {\n"
+                        + "  try { Reflect.defineProperty(p, 'p', {}); r.push('no error'); }"
+                        + " catch (e) { r.push(e.name); }\n"
+                        + "});\n"
+                        + "r.join(',')";
+        Utils.assertWithAllModes_ES6("TypeError,TypeError,TypeError", js);
+    }
+
+    @Test
+    public void definePropertyProxyWithoutTrap() {
+        String js =
+                "var o = {};\n"
+                        + "Object.defineProperty(o, 'p', { value: 1 });\n"
+                        + "var inner = new Proxy(Object.preventExtensions({}),"
+                        + " { defineProperty: function () { return true; } });\n"
+                        + "var r = Reflect.defineProperty(new Proxy(Object.preventExtensions({}), {}), 'p', {})\n"
+                        + "  + ' ' + Reflect.defineProperty(new Proxy(o, {}), 'p', { value: 2 })\n"
+                        + "  + ' ' + Reflect.defineProperty(new Proxy({}, {}), 'p', { value: 2 });\n"
+                        + "try { Reflect.defineProperty(new Proxy(inner, {}), 'p', {}); r += ' no error'; }"
+                        + " catch (e) { r += ' ' + e.name; }\n"
+                        + "r";
+        Utils.assertWithAllModes_ES6("false false true TypeError", js);
+    }
+
+    @Test
+    public void definePropertyArrayLengthRangeErrorThrows() {
+        String js =
+                "try { Reflect.defineProperty([], 'length', { value: -1 }); 'no error'; }"
+                        + " catch (e) { e.name; }";
+        Utils.assertWithAllModes_ES6("RangeError", js);
+    }
+
+    @Test
+    public void definePropertyFailureReturnsFalse() {
+        String js =
+                "var o = {}, a = [], b = [];\n"
+                        + "Object.defineProperty(o, 'p', { value: 1 });\n"
+                        + "Object.defineProperty(a, 'length', { writable: false });\n"
+                        + "Object.defineProperty(b, 'length', { writable: false });\n"
+                        + "[Reflect.defineProperty(Object.preventExtensions({}), 'p', {}),\n"
+                        + " Reflect.defineProperty(o, 'p', { value: 2 }),\n"
+                        + " Reflect.defineProperty(a, 'length', { value: 2 }),\n"
+                        + " Reflect.defineProperty(b, '0', { value: 1 }),\n"
+                        + " Reflect.defineProperty(new Int8Array(1), '5', { value: 1 })].join(' ')";
+        Utils.assertWithAllModes_ES6("false false false false false", js);
+    }
+
+    @Test
     public void deleteProperty() {
         String js =
                 "var o = { p: 42 };\n"
@@ -1210,5 +1303,107 @@ public class NativeReflectTest {
         Utils.assertWithAllModes_ES6(
                 "true false",
                 SYMBOL_KEY + "o[s] = 6;\n" + "Reflect.deleteProperty(o, key) + ' ' + (s in o)");
+    }
+
+    @Test
+    public void hasWithoutPropertyKey() {
+        String js =
+                "Reflect.has({ undefined: 1 }) + ' '"
+                        + " + Reflect.has(Object.create({ undefined: 1 })) + ' '"
+                        + " + Reflect.has({})";
+        Utils.assertWithAllModes_ES6("true true false", js);
+    }
+
+    @Test
+    public void getWithoutPropertyKey() {
+        String js =
+                "var o = { undefined: 1 }, g = { get undefined() { return this === g; } };\n"
+                        + "Reflect.get(o) + ' ' + Reflect.get(g) + ' ' + Reflect.get({})";
+        Utils.assertWithAllModes_ES6("1 true undefined", js);
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorWithoutPropertyKey() {
+        String js =
+                "var d = Reflect.getOwnPropertyDescriptor({ undefined: 1 });\n"
+                        + "d.value + ' ' + d.writable + ' ' + Reflect.getOwnPropertyDescriptor({})";
+        Utils.assertWithAllModes_ES6("1 true undefined", js);
+    }
+
+    @Test
+    public void deletePropertyWithoutPropertyKey() {
+        String js =
+                "var o = { undefined: 1 };\n"
+                        + "Reflect.deleteProperty(o) + ' ' + o.hasOwnProperty('undefined') + ' '"
+                        + " + Reflect.deleteProperty(Object.freeze({}))";
+        Utils.assertWithAllModes_ES6("true false true", js);
+    }
+
+    @Test
+    public void setWithoutPropertyKey() {
+        String js =
+                "var o = {}, v = 'not called', s = { set undefined(x) { v = typeof x; } };\n"
+                        + "Reflect.set(o) + ' ' + o.hasOwnProperty('undefined') + ' ' + o.undefined"
+                        + " + ' ' + Reflect.set(s) + ' ' + v";
+        Utils.assertWithAllModes_ES6("true true undefined true undefined", js);
+    }
+
+    @Test
+    public void withoutPropertyKeyProxyTraps() {
+        String js =
+                "var keys = [];\n"
+                        + "var p = new Proxy({}, {\n"
+                        + "  has: function (t, k) { keys.push(typeof k + ':' + k); return false; },\n"
+                        + "  get: function (t, k) { keys.push(typeof k + ':' + k); },\n"
+                        + "  set: function (t, k) { keys.push(typeof k + ':' + k); return true; },\n"
+                        + "  getOwnPropertyDescriptor: function (t, k) { keys.push(typeof k + ':' + k); }\n"
+                        + "});\n"
+                        + "Reflect.has(p); Reflect.get(p); Reflect.set(p); Reflect.getOwnPropertyDescriptor(p);\n"
+                        + "keys.join()";
+        Utils.assertWithAllModes_ES6(
+                "string:undefined,string:undefined,string:undefined,string:undefined", js);
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorProxyTrapReturnsUndefined() {
+        String js =
+                "var p = new Proxy({}, { getOwnPropertyDescriptor: function () {} });\n"
+                        + "Reflect.getOwnPropertyDescriptor(p, 'a') + ' ' + Object.getOwnPropertyDescriptor(p, 'a')";
+        Utils.assertWithAllModes_ES6("undefined undefined", js);
+    }
+
+    @Test
+    public void getMissingPropertyIsUndefined() {
+        String js =
+                "var u = Reflect.get({}, 'x');\n"
+                        + "[typeof u, Object.is(u, undefined), [u].includes(undefined),"
+                        + " new Set([u, undefined]).size, JSON.stringify({ a: u }),"
+                        + " typeof Reflect.get(Object.create({}), 'x'), typeof Reflect.get({}, Symbol()),"
+                        + " typeof Reflect.get([], 0), typeof Reflect.get({}, 'x', {})].join()";
+        Utils.assertWithAllModes_ES6(
+                "undefined,true,true,1,{},undefined,undefined,undefined,undefined", js);
+    }
+
+    @Test
+    public void getForwardingProxyMissingPropertyIsUndefined() {
+        String js =
+                "var state = new Proxy({ name: 'a' }, {\n"
+                        + "  get: function (target, key, receiver) {"
+                        + " return Reflect.get(target, key, receiver); }\n"
+                        + "});\n"
+                        + "typeof state.missing + ' '"
+                        + " + JSON.stringify({ name: state.name, missing: state.missing }) + ' '"
+                        + " + [state.missing].includes(undefined)";
+        Utils.assertWithAllModes_ES6("undefined {\"name\":\"a\"} true", js);
+    }
+
+    @Test
+    public void getOwnPropertyDescriptorMissingPropertyIsUndefined() {
+        String js =
+                "var d = Reflect.getOwnPropertyDescriptor({}, 'x');\n"
+                        + "typeof d + ' ' + Object.is(d, undefined) + ' ' + JSON.stringify([d]) + ' '"
+                        + " + typeof Reflect.getOwnPropertyDescriptor("
+                        + "new Proxy({}, { getOwnPropertyDescriptor: function () {} }), 'x')";
+        Utils.assertWithAllModes_ES6("undefined true [null] undefined", js);
     }
 }
