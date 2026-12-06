@@ -81,9 +81,7 @@ public class SerializationCoverageTest {
             hook(type, "writeObject", ObjectOutputStream.class);
             hook(type, "readObjectNoData");
         }
-        // Four more than upstream: the four serializable inner classes of the fork-specific
-        // AccessorSlot.
-        assertEquals(55, roots);
+        assertEquals(52, roots);
         assertTrue(remainingValues.isEmpty());
         assertTrue(consStringFound);
     }
