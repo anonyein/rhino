@@ -3976,7 +3976,8 @@ public final class Interpreter extends AInterpreter<CallFrame, InterpreterData<?
                 if (computedKey == DOUBLE_MARK) {
                     computedKey = ScriptRuntime.wrapNumber(frame.doubleStack[frame.stackTop]);
                 }
-                excludeKeys[staticKeyCount + i] = ScriptRuntime.toString(computedKey);
+                // converted to a property key in ScriptRuntime.doObjectRest
+                excludeKeys[staticKeyCount + i] = computedKey;
                 frame.stackTop--;
             }
 

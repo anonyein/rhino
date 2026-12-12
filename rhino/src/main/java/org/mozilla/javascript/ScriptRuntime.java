@@ -970,15 +970,16 @@ public class ScriptRuntime {
         java.util.Set<Symbol> excludeSymbols = new java.util.HashSet<>();
 
         for (Object key : excludeKeys) {
-            if (key == null) {
+            // null is a computed key here (ToPropertyKey(null) is "null"), not an empty slot
+            if (key instanceof Integer) {
+                excludeIntegers.add((Integer) key);
                 continue;
             }
-            if (key instanceof Symbol) {
-                excludeSymbols.add((Symbol) key);
-            } else if (key instanceof Integer) {
-                excludeIntegers.add((Integer) key);
+            key = toPropertyKey(key);
+            if (isSymbol(key)) {
+                excludeSymbols.add(symbolKeyOf((Symbol) key));
             } else {
-                excludeStrings.add(toString(key));
+                excludeStrings.add((String) key);
             }
         }
 
@@ -1019,9 +1020,14 @@ public class ScriptRuntime {
         } else if (id instanceof Integer) {
             return excludeIntegers.contains((Integer) id) || excludeStrings.contains(id.toString());
         } else if (id instanceof Symbol) {
-            return excludeSymbols.contains((Symbol) id);
+            return excludeSymbols.contains(symbolKeyOf((Symbol) id));
         }
         return false;
+    }
+
+    /** The same symbol can show up as a NativeSymbol or as its SymbolKey; compare by the key. */
+    private static Symbol symbolKeyOf(Symbol symbol) {
+        return symbol instanceof NativeSymbol ? ((NativeSymbol) symbol).getKey() : symbol;
     }
 
     /** Copy a single property from source to result */
