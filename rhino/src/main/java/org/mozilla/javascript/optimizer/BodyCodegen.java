@@ -211,6 +211,7 @@ class BodyCodegen {
         generatorStateLocal = -1;
         savedHomeObjectLocal = -1;
         parentStrictnessLocal = -1;
+        strictnessAreaStartLabel = -1;
     }
 
     /** Generate the prologue for a function or script. */
@@ -321,6 +322,8 @@ class BodyCodegen {
             addScriptRuntimeInvoke(
                     "enterFunctionStrictness", "(Lorg/mozilla/javascript/Context;Z)Z");
             cfw.addIStore(parentStrictnessLocal);
+            strictnessAreaStartLabel = cfw.acquireLabel();
+            cfw.markLabel(strictnessAreaStartLabel);
         }
 
         if (hasVarsInRegs) {
@@ -632,6 +635,19 @@ class BodyCodegen {
             // mark the handler
             cfw.addExceptionHandler(
                     enterAreaStartLabel, epilogueLabel, finallyHandler, null); // catch any
+        }
+
+        if (strictnessAreaStartLabel != -1) {
+            // Restore the caller's strictness when the function exits by an exception
+            int strictnessAreaEndLabel = cfw.acquireLabel();
+            cfw.markLabel(strictnessAreaEndLabel);
+            int strictnessHandler = cfw.acquireLabel();
+            cfw.markHandler(strictnessHandler);
+            // The exception stays on the stack across the call
+            generateFunctionStrictnessExit();
+            cfw.add(ByteCode.ATHROW);
+            cfw.addExceptionHandler(
+                    strictnessAreaStartLabel, strictnessAreaEndLabel, strictnessHandler, null);
         }
     }
 
@@ -1148,13 +1164,12 @@ class BodyCodegen {
                 {
                     // See 9.1.1.3.5 GetSuperBase
 
-                    // Read home object from activation, which we know we'll always have because we
-                    // set "requiresActivation" to any function that mentions "super" in IRFactory
-                    cfw.addALoad(variableObjectLocal);
-                    cfw.add(ByteCode.CHECKCAST, "org/mozilla/javascript/NativeCall");
+                    // Read the home object from the function, as the interpreter does: the
+                    // current scope may be a block, catch or with scope and not the activation
+                    cfw.addALoad(funObjLocal);
                     cfw.addInvoke(
                             ByteCode.INVOKEVIRTUAL,
-                            "org/mozilla/javascript/NativeCall",
+                            scriptOrFnClass,
                             "getHomeObject",
                             "()Lorg/mozilla/javascript/Scriptable;");
 
@@ -5118,6 +5133,7 @@ class BodyCodegen {
     private int savedHomeObjectLocal;
     private int newTargetLocal;
     private int parentStrictnessLocal;
+    private int strictnessAreaStartLabel;
 
     private boolean isGenerator;
     private int generatorSwitch;
