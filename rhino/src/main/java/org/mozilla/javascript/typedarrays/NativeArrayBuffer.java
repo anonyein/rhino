@@ -82,22 +82,23 @@ public class NativeArrayBuffer extends ScriptableObject {
                                 "transferToFixedLength",
                                 0,
                                 NativeArrayBuffer::js_transferToFixedLength)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "byteLength",
                                 NativeArrayBuffer::js_byteLength,
                                 null,
                                 DONTENUM)
-                        .withProp(PROTO, "detached", NativeArrayBuffer::js_detached, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(
+                                PROTO, "detached", NativeArrayBuffer::js_detached, null, DONTENUM)
+                        .withAccessor(
                                 PROTO, "resizable", NativeArrayBuffer::js_resizable, null, DONTENUM)
-                        .withProp(PROTO, "bytes", NativeArrayBuffer::js_bytes, null, DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "maxByteLength",
                                 NativeArrayBuffer::js_maxByteLength,
                                 null,
                                 DONTENUM)
+                        .withAccessor(PROTO, "bytes", NativeArrayBuffer::js_bytes, null, DONTENUM)
                         .withProp(
                                 PROTO,
                                 SymbolKey.TO_STRING_TAG,
@@ -111,19 +112,19 @@ public class NativeArrayBuffer extends ScriptableObject {
                         .withMethod(CTOR, "isView", 1, NativeArrayBuffer::js_isView)
                         .withMethod(PROTO, "slice", 2, NativeArrayBuffer::js_sharedSlice)
                         .withMethod(PROTO, "grow", 1, NativeArrayBuffer::js_sharedGrow)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "byteLength",
                                 NativeArrayBuffer::js_sharedByteLength,
                                 null,
                                 DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "maxByteLength",
                                 NativeArrayBuffer::js_sharedMaxByteLength,
                                 null,
                                 DONTENUM)
-                        .withProp(
+                        .withAccessor(
                                 PROTO,
                                 "growable",
                                 NativeArrayBuffer::js_sharedGrowable,
@@ -413,15 +414,18 @@ public class NativeArrayBuffer extends ScriptableObject {
         return (int) Math.min(relative, length);
     }
 
-    private static Object js_byteLength(Scriptable thisObj) {
+    private static Object js_byteLength(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return getSelf(thisObj).getLength();
     }
 
-    private static Object js_sharedByteLength(Scriptable thisObj) {
+    private static Object js_sharedByteLength(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return getSharedSelf(thisObj).getLength();
     }
 
-    private static Object js_detached(Scriptable thisObj) {
+    private static Object js_detached(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         return getSelf(thisObj).isDetached();
     }
 
@@ -545,27 +549,31 @@ public class NativeArrayBuffer extends ScriptableObject {
     }
 
     // ES2024 ArrayBuffer.prototype.resizable getter
-    private static Object js_resizable(Scriptable thisObj) {
+    private static Object js_resizable(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeArrayBuffer self = getSelf(thisObj);
         // A buffer is resizable if maxByteLength was specified in constructor
         return self.isResizable();
     }
 
     // Export bytes
-    private static Object js_bytes(Scriptable thisObj) {
+    private static Object js_bytes(
+        Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeArrayBuffer self = getSelf(thisObj);
         // A buffer is resizable if maxByteLength was specified in constructor
         return self.getBuffer();
     }
 
-    private static Object js_sharedGrowable(Scriptable thisObj) {
+    private static Object js_sharedGrowable(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeArrayBuffer self = getSharedSelf(thisObj);
         // A buffer is resizable if maxByteLength was specified in constructor
         return self.isGrowable();
     }
 
     // ES2024 ArrayBuffer.prototype.maxByteLength getter
-    private static Object js_maxByteLength(Scriptable thisObj) {
+    private static Object js_maxByteLength(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeArrayBuffer self = getSelf(thisObj);
         // For fixed-length buffers, maxByteLength = byteLength
         // For resizable buffers, return the maxByteLength
@@ -576,7 +584,8 @@ public class NativeArrayBuffer extends ScriptableObject {
         }
     }
 
-    private static Object js_sharedMaxByteLength(Scriptable thisObj) {
+    private static Object js_sharedMaxByteLength(
+            Context cx, JSFunction f, Object nt, VarScope s, Object thisObj, Object[] args) {
         NativeArrayBuffer self = getSharedSelf(thisObj);
         // For fixed-length buffers, maxByteLength = byteLength
         // For resizable buffers, return the maxByteLength
