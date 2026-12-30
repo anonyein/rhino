@@ -6482,7 +6482,7 @@ public class ScriptRuntime {
         private final Object thisObj;
         private final Object name;
 
-        public LookupResult(Object result, Scriptable thisObj, Object name) {
+        public LookupResult(Object result, Object thisObj, Object name) {
             this.result = result;
             this.thisObj = thisObj;
             this.name = name;
