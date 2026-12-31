@@ -169,10 +169,7 @@ public class AccessorSlot extends StandardSlot<Scriptable> {
 
         @Override
         public Object getValue(Scriptable start) {
-            if (member.delegateTo == null) {
-                return member.invoke(start, ScriptRuntime.emptyArgs);
-            }
-            return member.invoke(member.delegateTo, new Object[] {start});
+            return member.invokeGetter(start, member.getName());
         }
 
         @Override
@@ -284,11 +281,7 @@ public class AccessorSlot extends StandardSlot<Scriptable> {
             int tag = FunctionObject.getTypeTag(valueType);
             Object actualArg = FunctionObject.convertArg(cx, member.scope, value, tag, isNullable);
 
-            if (member.delegateTo == null) {
-                member.invoke(start, new Object[] {actualArg});
-            } else {
-                member.invoke(member.delegateTo, new Object[] {start, actualArg});
-            }
+            member.invokeSetter(start, actualArg, member.getName());
             return true;
         }
 
